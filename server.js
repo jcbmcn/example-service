@@ -1,6 +1,7 @@
 import './tracing.js'; // initialize OpenTelemetry before the app starts
 import './profiling.js'; // initialize Pyroscope continuous profiling
 import express from 'express';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { metrics } from '@opentelemetry/api';
@@ -74,6 +75,43 @@ app.use((req, res, next) => {
 
   next();
 });
+
+const faultInjectionEnabled = process.env.FAULT_INJECTION === 'true';
+let injected5xxRate = 0;
+
+if (faultInjectionEnabled) {
+  const initialRate = process.env.FAULT_5XX_RATE === undefined ? 0 : Number(process.env.FAULT_5XX_RATE);
+  if (!Number.isFinite(initialRate) || initialRate < 0 || initialRate > 1) {
+    throw new Error('FAULT_5XX_RATE must be a number between 0 and 1');
+  }
+  injected5xxRate = initialRate;
+
+  app.get('/chaos', (req, res) => {
+    res.json({ injected5xxRate, pod: os.hostname(), color });
+  });
+
+  app.post('/chaos/5xx', express.json(), (req, res) => {
+    const rate = Number(req.query.rate ?? req.body?.rate ?? 1);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 1) {
+      return res.status(400).json({ error: 'rate must be a number between 0 and 1' });
+    }
+    injected5xxRate = rate;
+    logger.warn('Fault injection rate updated', { injected5xxRate, color });
+    return res.json({ injected5xxRate, pod: os.hostname(), color });
+  });
+
+  app.use((req, res, next) => {
+    if (
+      injected5xxRate > 0 &&
+      req.path !== '/health' &&
+      !req.path.startsWith('/chaos') &&
+      Math.random() < injected5xxRate
+    ) {
+      return res.status(500).json({ error: 'injected failure', pod: os.hostname(), color });
+    }
+    return next();
+  });
+}
 
 app.get('/health', (req, res) => {
   healthCheckCounter.add(1, { color });

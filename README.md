@@ -165,6 +165,27 @@ Winston is configured to output JSON logs with the service name attached via
 injects `trace_id` and `span_id` into every log record, enabling direct
 correlation between logs and distributed traces in your observability backend.
 
+## Fault injection
+
+Off by default. Set `FAULT_INJECTION=true` to enable env-gated 5xx fault injection for canary and failure testing.
+
+| Variable | Description | Default |
+|---|---|---|
+| `FAULT_INJECTION` | Set to `true` to enable the `/chaos` endpoints and the injection middleware. | `false` |
+| `FAULT_5XX_RATE` | Initial probability (0 to 1) of a 500 response. Only read when `FAULT_INJECTION=true`; the server refuses to start if it is not a number in that range. | `0` |
+
+When the rate is above 0, requests to every route (including `/`, `/version`, `/api/*` and unmatched paths) return `500` with `{"error":"injected failure","pod":"<hostname>","color":"<blue|green>"}` at that probability. `/health` and `/chaos*` are never affected.
+
+| Route | Method | Description |
+|---|---|---|
+| `/chaos` | GET | Returns `{"injected5xxRate","pod","color"}` |
+| `/chaos/5xx` | POST | Sets the rate from JSON body `{"rate":0..1}` or query `?rate=0..1`. Defaults to `1` if neither is given. Returns the same shape as `/chaos`; `400` if out of range. |
+
+```bash
+curl -X POST 'http://localhost:3000/chaos/5xx?rate=1'   # every eligible request fails
+curl -X POST 'http://localhost:3000/chaos/5xx?rate=0'   # stop injecting
+```
+
 ## Project layout
 
 ```
