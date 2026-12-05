@@ -1,3 +1,10 @@
+# [1.8.0](https://github.com/jcbmcn/example-service/compare/v1.7.0...v1.8.0) (2026-12-05)
+
+
+### Features
+
+* add env-gated 5xx fault injection ([88a74dd](https://github.com/jcbmcn/example-service/commit/88a74dd8cbd3979ba2fd747b51f273e60850d431))
+
 # [1.7.0](https://github.com/jcbmcn/example-service/compare/v1.6.1...v1.7.0) (2026-03-03)
 
 
